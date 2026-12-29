@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
-"""Compare symbol versions for the 47 XQ-AT72 CN .530 vendor modules offline."""
+"""Compare vendor symbol versions offline. Defaults to the tested .530 counts."""
 import argparse
 import os
 import subprocess
@@ -8,10 +8,17 @@ from pathlib import Path
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("symvers", type=Path)
 parser.add_argument("modules", type=Path)
+parser.add_argument("--target-count", type=int,
+                    help="For a new port, use the number recorded on the original vendor partition")
 args = parser.parse_args()
 files = sorted(args.modules.resolve().rglob("*.ko"))
-if len(files) != 47:
-    raise SystemExit(f"Expected 47 uncompressed .ko files, found {len(files)}")
+expected = 47 if args.target_count is None else args.target_count
+if expected <= 0:
+    raise SystemExit("Expected a positive module count")
+if len(files) != expected:
+    raise SystemExit(f"Expected {expected} .ko files, found {len(files)}")
+if any(args.modules.rglob("*.ko.*")):
+    raise SystemExit("Check the module directory for compressed or duplicate modules")
 
 
 def symbols(option, path):
@@ -38,13 +45,19 @@ for line in args.symvers.read_text().splitlines():
         core[name] = int(crc, 16)
 vendor = {}
 for path in files:
+    vermagic = subprocess.check_output(["modinfo", "-F", "vermagic", path], text=True)
+    if vermagic.split() != "4.19.125-perf+ SMP preempt mod_unload modversions aarch64".split():
+        raise SystemExit(f"Unexpected vermagic for {path.name}: {vermagic.strip()}")
     for name, crc in symbols("--show-exports", path):
         if vendor.setdefault(name, crc) != crc:
             raise SystemExit(f"Conflicting vendor CRCs for {name}")
 
 core_refs = vendor_refs = errors = 0
 for path in files:
-    for name, crc in symbols("--show-modversions", path):
+    refs = list(symbols("--show-modversions", path))
+    if not refs:
+        raise SystemExit(f"No module version references found in {path.name}")
+    for name, crc in refs:
         if name in core:
             core_refs += 1
         elif name in vendor:
@@ -53,5 +66,7 @@ for path in files:
             print(f"{path.name}: missing or mismatched {name}")
             errors += 1
 print(f"modules={len(files)} core={core_refs} vendor={vendor_refs} errors={errors}")
-if errors or (core_refs, vendor_refs) != (3018, 89):
+if errors or not core_refs:
+    raise SystemExit("Missing or incompatible kernel symbol versions")
+if args.target_count is None and (core_refs, vendor_refs) != (3018, 89):
     raise SystemExit("Symbol versions or reference counts differ from the tested build")

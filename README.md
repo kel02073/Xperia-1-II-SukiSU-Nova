@@ -4,6 +4,8 @@
 
 [下载 SukiSU Nova V2 实测版 boot 并查看校验值](https://github.com/kel02073/Xperia-1-II-SukiSU-Nova/releases)
 
+**想适配其他 `58.1.A.5.xxx` 固件？** 请从[其他版本移植教程](docs/porting-58.1.A.5.xxx.md)开始。教程使用目标固件自己的原厂 boot 和驱动，先验证基线版，再测试 SukiSU Nova。仓库目前仅在国行 `.530` 上完成实机启动验证，其他固件请勿直接刷入本页成品。
+
 ## 实机验证范围
 
 | 版本 | 在同一台 XQ-AT72 上的结果 |
@@ -47,7 +49,7 @@ JOBS=8 bash build.sh sukisu-nova
 
 ## 可选检查原厂驱动
 
-如果已从对应固件的 vendor 分区提取 47 个未压缩的 `.ko` 文件，可以用下面的命令检查模块引用的符号版本。工具依赖 Ubuntu 的 `kmod`，只读取文件，不加载模块。
+如果已从对应固件的 vendor 分区提取 47 个未压缩的 `.ko` 文件，可以用下面的命令检查模块的 `vermagic` 和符号版本。工具依赖 Ubuntu 的 `kmod`，只读取文件，不加载模块。
 
 ```bash
 python3 tools/check_modules.py /path/to/out/Module.symvers /path/to/vendor/lib/modules

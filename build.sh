@@ -9,6 +9,13 @@ case "$mode" in
   *) echo 'Usage: bash build.sh [sukisu-nova|baseline]' >&2; exit 2 ;;
 esac
 
+config_dir=$root/configs
+if [[ -n ${PORT_DIR:-} ]]; then
+    config_dir=$(cd "$PORT_DIR" && pwd -P)
+    test -s "$config_dir/$mode.config" || { echo "Missing $mode.config" >&2; exit 1; }
+    (cd "$config_dir" && sha256sum -c stock.sha256)
+fi
+
 sony_sha=fe1c3e7a4fa9c6f7c3dea872d1f9b16a74a4fa35
 sukisu_nova_sha=4bec532dd447e2852aa8932afa768255350c103a
 sony_remote=${SONY_REMOTE:-https://github.com/sonyxperiadev/kernel-copyleft.git}
@@ -48,7 +55,11 @@ else
     git -C "$kernel" apply "$root/patches/baseline.patch"
     extra=('KCFLAGS=-Wno-initializer-overrides -Wno-unused-value -Wno-format -Wno-sign-compare -Wno-format-zero-length -Wno-uninitialized -Wno-pointer-to-enum-cast')
 fi
-cp "$root/configs/$mode.config" "$out/.config"
+cp "$config_dir/$mode.config" "$out/.config"
+if [[ -n ${PORT_DIR:-} ]]; then
+    cp "$config_dir/stock.sha256" "$out/stock.sha256"
+    cp "$out/.config" "$out/input.config"
+fi
 export KBUILD_BUILD_USER=xperia KBUILD_BUILD_HOST=local
 make -C "$kernel" -j"$jobs" O="$out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
     CLANG_FLAGS='--target=aarch64-linux-gnu --prefix=/usr/bin/aarch64-linux-gnu- -no-integrated-as' \
@@ -56,4 +67,7 @@ make -C "$kernel" -j"$jobs" O="$out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
     CFLAGS_session.o=-Wno-error=unused-but-set-variable \
     CFLAGS_lsm.o=-fno-builtin-stpcpy CFLAGS_tty_io.o=-fno-builtin-stpcpy olddefconfig Image
 python3 "$root/tools/check.py" "$out" "$mode"
+if [[ -n ${PORT_DIR:-} ]]; then
+    (cd "$out" && sha256sum arch/arm64/boot/Image .config System.map Module.symvers input.config stock.sha256 > build.sha256)
+fi
 echo "Image: $out/arch/arm64/boot/Image"

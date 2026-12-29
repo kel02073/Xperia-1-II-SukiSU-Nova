@@ -24,6 +24,12 @@ checks = {
     "release": release == "4.19.125-perf+",
     "PDX203": "CONFIG_MACH_SONY_PDX203=y" in config,
     "CONFIG_KSU": ("CONFIG_KSU=y" in config) == sukisu_nova,
+    "module ABI": {"CONFIG_ARM64=y", "CONFIG_SMP=y", "CONFIG_PREEMPT=y",
+                   "CONFIG_MODULE_UNLOAD=y", "CONFIG_MODVERSIONS=y"}.issubset(config),
+    "optional features": not config.intersection({
+        "CONFIG_KSU_FEATURE_ADBROOT=y", "CONFIG_KSU_DEBUG=y", "CONFIG_KPM=y",
+        "CONFIG_KSU_SUSFS=y"
+    }),
     "image size": struct.unpack_from("<Q", header, 16)[0] == symbols["_end"] - symbols["_text"],
     "isolated RTIC page": symbols["__bss_start"] <= symbols["selinux_state"]
         and symbols["selinux_state"] + 4096 == symbols["__bss_stop"] == symbols["idmap_pg_dir"],
