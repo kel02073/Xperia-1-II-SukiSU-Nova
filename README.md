@@ -1,13 +1,15 @@
-# Xperia 1 II 国行 Android 11 内核与 SukiSU Nova
+# Sony Xperia 1 II 国行 XQ-AT72 · Android 11 内核与 SukiSU Nova
 
 适用于 **Sony Xperia 1 II 国行 XQ-AT72（pdx203）** 的实验性内核适配。测试固件为 **58.1.A.5.530-R29B**，内核为 **4.19.125-perf+**。仓库提供两套配置和对应的源码补丁，构建时从上游获取固定版本的源码。
+
+[下载 SukiSU Nova V2 实测版 boot 并查看校验值](https://github.com/kel02073/Xperia-1-II-SukiSU-Nova/releases)
 
 ## 实机验证范围
 
 | 版本 | 在同一台 XQ-AT72 上的结果 |
 | --- | --- |
-| `baseline` | 无 Nova。Android 启动完成，运行内核的版本信息与测试镜像一致。 |
-| `nova` | 内建 SukiSU Nova。Android 启动完成，运行内核的配置含 `CONFIG_KSU=y`，SELinux 为 Enforcing。管理器 v3.0.0 可打开。 |
+| 基线版（无 SukiSU Nova） | Android 启动完成，运行内核的版本信息与测试镜像一致。 |
+| SukiSU Nova V2 | Android 启动完成，运行内核的配置含 `CONFIG_KSU=y`，SELinux 为 Enforcing。SukiSU Nova 管理器 v3.0.0 可打开。 |
 
 两版均在已解锁设备的 A 槽测试。**尚未验证应用获得 Root 授权、模块运行或长期稳定性**。未测试其他地区、型号、固件或槽位。项目与 Sony、SukiSU Nova 官方无隶属关系。
 
@@ -16,13 +18,13 @@
 | 上游 | 固定提交 | 用途 |
 | --- | --- | --- |
 | [Sony kernel-copyleft](https://github.com/sonyxperiadev/kernel-copyleft/tree/fe1c3e7a4fa9c6f7c3dea872d1f9b16a74a4fa35) | `fe1c3e7`，58.1.A.5.xxx | 两版共用的 Sony 内核基础 |
-| [SukiSU Nova](https://github.com/SukiSU-Nova/SukiSU-Nova/tree/4bec532dd447e2852aa8932afa768255350c103a) | `4bec532`，builtin | Nova 版的内核组件 |
+| [SukiSU Nova](https://github.com/SukiSU-Nova/SukiSU-Nova/tree/4bec532dd447e2852aa8932afa768255350c103a) | `4bec532`，builtin | SukiSU Nova 内核组件 |
 
 没有确认与国行 .530 完全一致的 Sony 源码提交。两版都使用 PDX203 配置，调整 GSI 导出符号声明，并将独立的 RTIC 页放入启动时清零的 BSS 范围内，位于启动页表之前。实测镜像中 `selinux_state` 到内核末端的距离与原厂相同，均为 `0x9000`。此前失败的构建也使用了不同的链接器，因此无法把启动失败归因于单一改动。
 
 - [基线补丁](patches/baseline.patch) 配合 [基线配置](configs/baseline.config) 使用。
-- [Nova 版内核补丁](patches/nova-kernel.patch) 已含基线改动，并加入手动挂钩。它配合 [Nova 兼容补丁](patches/nova-compat.patch) 和 [Nova 配置](configs/nova.config) 使用。请勿叠加基线补丁。
-- Nova 版沿用实测构建的内核版本码 `30201`，关闭 KPM、SUSFS 和 ADB Root。[管理器 v3.0.0](https://github.com/SukiSU-Nova/SukiSU-Nova/releases/tag/v3.0.0) 的 APK 版本码为 `35000`，与内核版本码分别记录。
+- [SukiSU Nova 内核补丁](patches/sukisu-nova-kernel.patch) 已含基线改动，并加入手动挂钩。它配合 [SukiSU Nova 兼容补丁](patches/sukisu-nova-compat.patch) 和 [SukiSU Nova 配置](configs/sukisu-nova.config) 使用。请勿叠加基线补丁。
+- SukiSU Nova 版沿用实测构建的内核版本码 `30201`，关闭 KPM、SUSFS 和 ADB Root。[SukiSU Nova 管理器 v3.0.0](https://github.com/SukiSU-Nova/SukiSU-Nova/releases/tag/v3.0.0) 的 APK 版本码为 `35000`，与内核版本码分别记录。
 
 ## 构建
 
@@ -36,12 +38,12 @@ sudo apt install -y git ca-certificates build-essential bc bison flex clang-14 \
 export PATH="/usr/lib/llvm-14/bin:$PATH"
 git clone https://github.com/kel02073/Xperia-1-II-SukiSU-Nova.git
 cd Xperia-1-II-SukiSU-Nova
-JOBS=8 bash build.sh nova
+JOBS=8 bash build.sh sukisu-nova
 ```
 
-要构建无 Nova 的对照内核，运行 `JOBS=8 bash build.sh baseline`。每次运行都新建独立的源码与输出目录。脚本会检查内核版本、机型、Nova 符号、ARM64 镜像大小和 RTIC 布局，最后输出 `Image` 路径。静态检查无法保证手机能开机。
+要构建不含 SukiSU Nova 的基线版，运行 `JOBS=8 bash build.sh baseline`。每次运行都新建独立的源码与输出目录。脚本会检查内核版本、机型、SukiSU Nova 符号、ARM64 镜像大小和 RTIC 布局，最后输出 `Image` 路径。静态检查无法保证手机能开机。
 
-可用 `BUILD_ROOT` 指定输出根目录。已有上游 Git 仓库时，可将 `SONY_REMOTE` 和 `NOVA_REMOTE` 设为相应仓库的绝对路径。脚本只提取指定提交，不带入本地未提交改动。编译时间、生成的模块签名密钥和构建信息可能造成二进制差异。
+可用 `BUILD_ROOT` 指定输出根目录。已有上游 Git 仓库时，可将 `SONY_REMOTE` 和 `SUKISU_NOVA_REMOTE` 分别设为 Sony 内核和 SukiSU Nova 仓库的绝对路径。脚本只提取指定提交，不带入本地未提交改动。编译时间、生成的模块签名密钥和构建信息可能造成二进制差异。
 
 ## 可选检查原厂驱动
 
@@ -69,7 +71,7 @@ python3 tools/repack.py /path/to/boot-stock.img /path/to/Image ./boot-local.img
 
 打包工具沿用原厂 Android boot v2 头部布局、ramdisk 和 DTB，替换内核并重新计算 boot ID。输出仅含重打包后的启动载荷，不带原厂 AVB 尾部或原厂签名。工具拒绝覆盖已有文件，不执行刷写。
 
-**请保留完整原厂 boot 和独立的恢复途径。** 修改启动镜像可能导致设备无法开机。仓库不分发 Sony 固件、预编译镜像、APK、私钥或设备数据。
+**请保留完整原厂 boot 和独立的恢复途径。** 修改启动镜像可能导致设备无法开机。Releases 仅提供 SukiSU Nova V2 实测版 boot，不含原厂恢复镜像、基线版或管理器 APK。
 
 ## 许可
 

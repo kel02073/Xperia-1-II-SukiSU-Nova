@@ -2,16 +2,17 @@
 # SPDX-License-Identifier: GPL-2.0-only
 set -euo pipefail
 root=$(cd -- "$(dirname -- "$0")" && pwd -P)
-mode=${1:-nova}
+mode=${1:-sukisu-nova}
 case "$mode" in
-  nova|baseline) ;;
-  *) echo 'Usage: bash build.sh [nova|baseline]' >&2; exit 2 ;;
+  nova) mode=sukisu-nova ;;  # Backward-compatible argument
+  sukisu-nova|baseline) ;;
+  *) echo 'Usage: bash build.sh [sukisu-nova|baseline]' >&2; exit 2 ;;
 esac
 
 sony_sha=fe1c3e7a4fa9c6f7c3dea872d1f9b16a74a4fa35
-nova_sha=4bec532dd447e2852aa8932afa768255350c103a
+sukisu_nova_sha=4bec532dd447e2852aa8932afa768255350c103a
 sony_remote=${SONY_REMOTE:-https://github.com/sonyxperiadev/kernel-copyleft.git}
-nova_remote=${NOVA_REMOTE:-https://github.com/SukiSU-Nova/SukiSU-Nova.git}
+sukisu_nova_remote=${SUKISU_NOVA_REMOTE:-${NOVA_REMOTE:-https://github.com/SukiSU-Nova/SukiSU-Nova.git}}
 jobs=${JOBS:-$(nproc)}
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || { echo 'Invalid JOBS' >&2; exit 2; }
 for tool in git clang aarch64-linux-gnu-ld aarch64-linux-gnu-as aarch64-linux-gnu-elfedit make python3; do
@@ -36,11 +37,11 @@ fetch_tree() {
 }
 fetch_tree "$kernel" "$sony_remote" "$sony_sha" xperia
 extra=()
-if [[ "$mode" == nova ]]; then
-    fetch_tree "$run/nova" "$nova_remote" "$nova_sha" builtin
-    git -C "$kernel" apply "$root/patches/nova-kernel.patch"
-    git -C "$run/nova" apply "$root/patches/nova-compat.patch"
-    ln -s ../../nova/kernel "$kernel/drivers/kernelsu"
+if [[ "$mode" == sukisu-nova ]]; then
+    fetch_tree "$run/sukisu-nova" "$sukisu_nova_remote" "$sukisu_nova_sha" builtin
+    git -C "$kernel" apply "$root/patches/sukisu-nova-kernel.patch"
+    git -C "$run/sukisu-nova" apply "$root/patches/sukisu-nova-compat.patch"
+    ln -s ../../sukisu-nova/kernel "$kernel/drivers/kernelsu"
     test -f "$kernel/drivers/kernelsu/Kconfig"
     extra=(CURL_BIN=false KSU_VERSION=30201 KSU_GITHUB_VER=3.0.0)
 else
