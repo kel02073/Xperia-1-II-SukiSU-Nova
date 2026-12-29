@@ -1,0 +1,204 @@
+diff --git a/arch/arm64/kernel/vmlinux.lds.S b/arch/arm64/kernel/vmlinux.lds.S
+index fd1c65b9..bc08d841 100644
+--- a/arch/arm64/kernel/vmlinux.lds.S
++++ b/arch/arm64/kernel/vmlinux.lds.S
+@@ -227,7 +227,16 @@ SECTIONS
+ 	__pecoff_data_rawsize = ABSOLUTE(. - __initdata_begin);
+ 	_edata = .;
+ 
+-	BSS_SECTION(0, 0, 0)
++	/* Keep the isolated RTIC page at the end of the zeroed BSS,
++	 * before the boot page tables and inside the Image allocation.
++	 */
++	__bss_start = .;
++	SBSS(0)
++	BSS(0)
++	.bss.rtic (NOLOAD) : {
++		RTIC_BSS
++	}
++	__bss_stop = .;
+ 
+ 	. = ALIGN(PAGE_SIZE);
+ 	idmap_pg_dir = .;
+@@ -252,10 +261,6 @@ SECTIONS
+ 	STABS_DEBUG
+ 
+ 	HEAD_SYMBOLS
+-
+-	.bss : {			/* bss segment		*/
+-         RTIC_BSS
+-	}
+ }
+ 
+ /*
+diff --git a/drivers/Kconfig b/drivers/Kconfig
+index e0866eda..582fa802 100644
+--- a/drivers/Kconfig
++++ b/drivers/Kconfig
+@@ -233,3 +233,5 @@ source "drivers/gpu/msm/Kconfig"
+ 
+ source "drivers/energy_model/Kconfig"
+ endmenu
++
++source "drivers/kernelsu/Kconfig"
+diff --git a/drivers/Makefile b/drivers/Makefile
+index 9a258f18..56957811 100644
+--- a/drivers/Makefile
++++ b/drivers/Makefile
+@@ -192,3 +192,5 @@ obj-$(CONFIG_UNISYS_VISORBUS)	+= visorbus/
+ obj-$(CONFIG_SIOX)		+= siox/
+ obj-$(CONFIG_GNSS)		+= gnss/
+ obj-$(CONFIG_SENSORS_SSC)	+= sensors/
++
++obj-$(CONFIG_KSU) += kernelsu/
+diff --git a/drivers/platform/msm/gsi/gsi.c b/drivers/platform/msm/gsi/gsi.c
+index 4c8fbb90..af15c541 100644
+--- a/drivers/platform/msm/gsi/gsi.c
++++ b/drivers/platform/msm/gsi/gsi.c
+@@ -2549,7 +2549,7 @@ static int gsi_alloc_ap_channel(unsigned int chan_hdl)
+ }
+ 
+ static void __gsi_write_channel_scratch(unsigned long chan_hdl,
+-		union __packed gsi_channel_scratch val)
++		union gsi_channel_scratch val)
+ {
+ 	gsi_writel(val.data.word1, gsi_ctx->base +
+ 		GSI_EE_n_GSI_CH_k_SCRATCH_0_OFFS(chan_hdl,
+@@ -2708,8 +2708,12 @@ static union __packed gsi_channel_scratch __gsi_update_mhi_channel_scratch(
+ 	return scr;
+ }
+ 
++extern int gsi_write_channel_scratch(unsigned long chan_hdl,
++		union gsi_channel_scratch val);
++EXPORT_SYMBOL(gsi_write_channel_scratch);
++
+ int gsi_write_channel_scratch(unsigned long chan_hdl,
+-		union __packed gsi_channel_scratch val)
++		union gsi_channel_scratch val)
+ {
+ 	struct gsi_chan_ctx *ctx;
+ 
+@@ -2739,7 +2743,6 @@ int gsi_write_channel_scratch(unsigned long chan_hdl,
+ 
+ 	return GSI_STATUS_SUCCESS;
+ }
+-EXPORT_SYMBOL(gsi_write_channel_scratch);
+ 
+ int gsi_read_channel_scratch(unsigned long chan_hdl,
+ 		union __packed gsi_channel_scratch *val)
+diff --git a/fs/exec.c b/fs/exec.c
+index e438bf91..0455da6d 100644
+--- a/fs/exec.c
++++ b/fs/exec.c
+@@ -1718,6 +1718,11 @@ static int __do_execve_file(int fd, struct filename *filename,
+ 	struct files_struct *displaced;
+ 	int retval;
+ 
++#ifdef CONFIG_KSU
++	extern int ksu_handle_execveat(int *, struct filename **, void *, void *, int *);
++	ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
++#endif
++
+ 	if (IS_ERR(filename))
+ 		return PTR_ERR(filename);
+ 
+diff --git a/fs/open.c b/fs/open.c
+index b14aef04..adad2519 100644
+--- a/fs/open.c
++++ b/fs/open.c
+@@ -363,6 +363,11 @@ long do_faccessat(int dfd, const char __user *filename, int mode)
+ 	int res;
+ 	unsigned int lookup_flags = LOOKUP_FOLLOW;
+ 
++#ifdef CONFIG_KSU
++	extern int ksu_handle_faccessat(int *, const char __user **, int *, int *);
++	ksu_handle_faccessat(&dfd, &filename, &mode, NULL);
++#endif
++
+ 	if (mode & ~S_IRWXO)	/* where's F_OK, X_OK, W_OK, R_OK? */
+ 		return -EINVAL;
+ 
+diff --git a/fs/read_write.c b/fs/read_write.c
+index 4954fae7..824d896b 100644
+--- a/fs/read_write.c
++++ b/fs/read_write.c
+@@ -438,6 +438,11 @@ ssize_t vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos)
+ {
+ 	ssize_t ret;
+ 
++#ifdef CONFIG_KSU
++	extern int ksu_handle_vfs_read(struct file **, char __user **, size_t *, loff_t **);
++	ksu_handle_vfs_read(&file, &buf, &count, &pos);
++#endif
++
+ 	if (!(file->f_mode & FMODE_READ))
+ 		return -EBADF;
+ 	if (!(file->f_mode & FMODE_CAN_READ))
+diff --git a/fs/stat.c b/fs/stat.c
+index f8e6fb2c..88a0eb3a 100644
+--- a/fs/stat.c
++++ b/fs/stat.c
+@@ -170,6 +170,11 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
+ 	int error = -EINVAL;
+ 	unsigned int lookup_flags = LOOKUP_FOLLOW | LOOKUP_AUTOMOUNT;
+ 
++#ifdef CONFIG_KSU
++	extern int ksu_handle_stat(int *, const char __user **, int *);
++	ksu_handle_stat(&dfd, &filename, &flags);
++#endif
++
+ 	if ((flags & ~(AT_SYMLINK_NOFOLLOW | AT_NO_AUTOMOUNT |
+ 		       AT_EMPTY_PATH | KSTAT_QUERY_FLAGS)) != 0)
+ 		return -EINVAL;
+@@ -373,6 +378,13 @@ SYSCALL_DEFINE2(newfstat, unsigned int, fd, struct stat __user *, statbuf)
+ 	struct kstat stat;
+ 	int error = vfs_fstat(fd, &stat);
+ 
++#ifdef CONFIG_KSU
++	if (!error) {
++		extern void ksu_handle_vfs_fstat(int, loff_t *);
++		ksu_handle_vfs_fstat(fd, &stat.size);
++	}
++#endif
++
+ 	if (!error)
+ 		error = cp_new_stat(&stat, statbuf);
+ 
+diff --git a/include/linux/msm_gsi.h b/include/linux/msm_gsi.h
+index 177e1abd..036b79e7 100644
+--- a/include/linux/msm_gsi.h
++++ b/include/linux/msm_gsi.h
+@@ -1275,7 +1275,7 @@ int gsi_alloc_channel(struct gsi_chan_props *props, unsigned long dev_hdl,
+  * @Return gsi_status
+  */
+ int gsi_write_channel_scratch(unsigned long chan_hdl,
+-		union __packed gsi_channel_scratch val);
++		union gsi_channel_scratch val);
+ 
+ /**
+  * gsi_write_channel_scratch3_reg - Peripheral should call this function to
+@@ -1778,7 +1778,7 @@ static inline int gsi_alloc_channel(struct gsi_chan_props *props,
+ }
+ 
+ static inline int gsi_write_channel_scratch(unsigned long chan_hdl,
+-		union __packed gsi_channel_scratch val)
++		union gsi_channel_scratch val)
+ {
+ 	return -GSI_STATUS_UNSUPPORTED_OP;
+ }
+diff --git a/kernel/reboot.c b/kernel/reboot.c
+index 4fef5894..9f0c25aa 100644
+--- a/kernel/reboot.c
++++ b/kernel/reboot.c
+@@ -312,6 +312,11 @@ SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,
+ 	char buffer[256];
+ 	int ret = 0;
+ 
++#ifdef CONFIG_KSU
++	extern int ksu_handle_sys_reboot(int, int, unsigned int, void __user **);
++	ksu_handle_sys_reboot(magic1, magic2, cmd, &arg);
++#endif
++
+ 	/* We only trust the superuser with rebooting the system. */
+ 	if (!ns_capable(pid_ns->user_ns, CAP_SYS_BOOT))
+ 		return -EPERM;

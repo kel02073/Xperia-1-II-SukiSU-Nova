@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-only
+"""Check the Xperia 1 II Android 11 V2 build layout, not runtime functionality."""
+import struct
+import sys
+from pathlib import Path
+
+out = Path(sys.argv[1])
+mode = sys.argv[2]
+if mode not in ("nova", "baseline"):
+    raise SystemExit("Expected nova or baseline")
+nova = mode == "nova"
+with (out / "arch/arm64/boot/Image").open("rb") as f:
+    header = f.read(64)
+symbols = {}
+for line in (out / "System.map").read_text().splitlines():
+    address, _, name = line.split(maxsplit=2)
+    symbols[name] = int(address, 16)
+config = set((out / ".config").read_text().splitlines())
+release = (out / "include/config/kernel.release").read_text().strip()
+checks = {
+    "ARM64": header[56:60] == b"ARMd",
+    "release": release == "4.19.125-perf+",
+    "PDX203": "CONFIG_MACH_SONY_PDX203=y" in config,
+    "CONFIG_KSU": ("CONFIG_KSU=y" in config) == nova,
+    "image size": struct.unpack_from("<Q", header, 16)[0] == symbols["_end"] - symbols["_text"],
+    "isolated RTIC page": symbols["__bss_start"] <= symbols["selinux_state"]
+        and symbols["selinux_state"] + 4096 == symbols["__bss_stop"] == symbols["idmap_pg_dir"],
+    "RTIC offset": symbols["_end"] - symbols["selinux_state"] == 0x9000,
+}
+for hook in ("ksu_handle_stat", "ksu_handle_execveat"):
+    checks[hook] = (hook in symbols) == nova
+failed = [name for name, ok in checks.items() if not ok]
+if failed:
+    raise SystemExit("Failed checks: " + ", ".join(failed))
+print(f"{mode} {release}: layout and build checks passed")

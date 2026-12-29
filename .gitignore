@@ -1,0 +1,12 @@
+/build/
+*.img
+*.sin
+*.apk
+*.ko
+*.pem
+*.key
+*.p12
+*.log
+*.zip
+*.tar*
+__pycache__/

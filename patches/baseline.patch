@@ -1,0 +1,90 @@
+diff --git a/arch/arm64/kernel/vmlinux.lds.S b/arch/arm64/kernel/vmlinux.lds.S
+index fd1c65b9..bc08d841 100644
+--- a/arch/arm64/kernel/vmlinux.lds.S
++++ b/arch/arm64/kernel/vmlinux.lds.S
+@@ -227,7 +227,16 @@ SECTIONS
+ 	__pecoff_data_rawsize = ABSOLUTE(. - __initdata_begin);
+ 	_edata = .;
+ 
+-	BSS_SECTION(0, 0, 0)
++	/* Keep the isolated RTIC page at the end of the zeroed BSS,
++	 * before the boot page tables and inside the Image allocation.
++	 */
++	__bss_start = .;
++	SBSS(0)
++	BSS(0)
++	.bss.rtic (NOLOAD) : {
++		RTIC_BSS
++	}
++	__bss_stop = .;
+ 
+ 	. = ALIGN(PAGE_SIZE);
+ 	idmap_pg_dir = .;
+@@ -252,10 +261,6 @@ SECTIONS
+ 	STABS_DEBUG
+ 
+ 	HEAD_SYMBOLS
+-
+-	.bss : {			/* bss segment		*/
+-         RTIC_BSS
+-	}
+ }
+ 
+ /*
+diff --git a/drivers/platform/msm/gsi/gsi.c b/drivers/platform/msm/gsi/gsi.c
+index 4c8fbb90..af15c541 100644
+--- a/drivers/platform/msm/gsi/gsi.c
++++ b/drivers/platform/msm/gsi/gsi.c
+@@ -2549,7 +2549,7 @@ static int gsi_alloc_ap_channel(unsigned int chan_hdl)
+ }
+ 
+ static void __gsi_write_channel_scratch(unsigned long chan_hdl,
+-		union __packed gsi_channel_scratch val)
++		union gsi_channel_scratch val)
+ {
+ 	gsi_writel(val.data.word1, gsi_ctx->base +
+ 		GSI_EE_n_GSI_CH_k_SCRATCH_0_OFFS(chan_hdl,
+@@ -2708,8 +2708,12 @@ static union __packed gsi_channel_scratch __gsi_update_mhi_channel_scratch(
+ 	return scr;
+ }
+ 
++extern int gsi_write_channel_scratch(unsigned long chan_hdl,
++		union gsi_channel_scratch val);
++EXPORT_SYMBOL(gsi_write_channel_scratch);
++
+ int gsi_write_channel_scratch(unsigned long chan_hdl,
+-		union __packed gsi_channel_scratch val)
++		union gsi_channel_scratch val)
+ {
+ 	struct gsi_chan_ctx *ctx;
+ 
+@@ -2739,7 +2743,6 @@ int gsi_write_channel_scratch(unsigned long chan_hdl,
+ 
+ 	return GSI_STATUS_SUCCESS;
+ }
+-EXPORT_SYMBOL(gsi_write_channel_scratch);
+ 
+ int gsi_read_channel_scratch(unsigned long chan_hdl,
+ 		union __packed gsi_channel_scratch *val)
+diff --git a/include/linux/msm_gsi.h b/include/linux/msm_gsi.h
+index 177e1abd..036b79e7 100644
+--- a/include/linux/msm_gsi.h
++++ b/include/linux/msm_gsi.h
+@@ -1275,7 +1275,7 @@ int gsi_alloc_channel(struct gsi_chan_props *props, unsigned long dev_hdl,
+  * @Return gsi_status
+  */
+ int gsi_write_channel_scratch(unsigned long chan_hdl,
+-		union __packed gsi_channel_scratch val);
++		union gsi_channel_scratch val);
+ 
+ /**
+  * gsi_write_channel_scratch3_reg - Peripheral should call this function to
+@@ -1778,7 +1778,7 @@ static inline int gsi_alloc_channel(struct gsi_chan_props *props,
+ }
+ 
+ static inline int gsi_write_channel_scratch(unsigned long chan_hdl,
+-		union __packed gsi_channel_scratch val)
++		union gsi_channel_scratch val)
+ {
+ 	return -GSI_STATUS_UNSUPPORTED_OP;
+ }

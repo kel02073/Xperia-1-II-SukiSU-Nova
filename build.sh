@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+root=$(cd -- "$(dirname -- "$0")" && pwd -P)
+mode=${1:-nova}
+case "$mode" in
+  nova|baseline) ;;
+  *) echo 'Usage: bash build.sh [nova|baseline]' >&2; exit 2 ;;
+esac
+
+sony_sha=fe1c3e7a4fa9c6f7c3dea872d1f9b16a74a4fa35
+nova_sha=4bec532dd447e2852aa8932afa768255350c103a
+sony_remote=${SONY_REMOTE:-https://github.com/sonyxperiadev/kernel-copyleft.git}
+nova_remote=${NOVA_REMOTE:-https://github.com/SukiSU-Nova/SukiSU-Nova.git}
+jobs=${JOBS:-$(nproc)}
+[[ "$jobs" =~ ^[1-9][0-9]*$ ]] || { echo 'Invalid JOBS' >&2; exit 2; }
+for tool in git clang aarch64-linux-gnu-ld aarch64-linux-gnu-as aarch64-linux-gnu-elfedit make python3; do
+    command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
+done
+work=${BUILD_ROOT:-"$root/build"}
+mkdir -p "$work"
+work=$(cd "$work" && pwd -P)
+[[ "$work" != *[[:space:]]* ]] || { echo 'Use a BUILD_ROOT without spaces' >&2; exit 1; }
+run=$(mktemp -d "$work/$mode.XXXXXXXX")
+echo "Build directory: $run"
+kernel=$run/kernel
+out=$run/out
+mkdir "$out"
+
+fetch_tree() {
+    local dir=$1 url=$2 sha=$3 branch=$4
+    git init -q "$dir"
+    git -C "$dir" fetch -q --no-tags --depth=1 "$url" "$sha"
+    git -C "$dir" checkout -q -b "$branch" FETCH_HEAD
+    [[ $(git -C "$dir" rev-parse HEAD) == "$sha" ]]
+}
+fetch_tree "$kernel" "$sony_remote" "$sony_sha" xperia
+extra=()
+if [[ "$mode" == nova ]]; then
+    fetch_tree "$run/nova" "$nova_remote" "$nova_sha" builtin
+    git -C "$kernel" apply "$root/patches/nova-kernel.patch"
+    git -C "$run/nova" apply "$root/patches/nova-compat.patch"
+    ln -s ../../nova/kernel "$kernel/drivers/kernelsu"
+    test -f "$kernel/drivers/kernelsu/Kconfig"
+    extra=(CURL_BIN=false KSU_VERSION=30201 KSU_GITHUB_VER=3.0.0)
+else
+    git -C "$kernel" apply "$root/patches/baseline.patch"
+    extra=('KCFLAGS=-Wno-initializer-overrides -Wno-unused-value -Wno-format -Wno-sign-compare -Wno-format-zero-length -Wno-uninitialized -Wno-pointer-to-enum-cast')
+fi
+cp "$root/configs/$mode.config" "$out/.config"
+export KBUILD_BUILD_USER=xperia KBUILD_BUILD_HOST=local
+make -C "$kernel" -j"$jobs" O="$out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- \
+    CLANG_FLAGS='--target=aarch64-linux-gnu --prefix=/usr/bin/aarch64-linux-gnu- -no-integrated-as' \
+    CC=clang LD=aarch64-linux-gnu-ld LOCALVERSION=+ "${extra[@]}" \
+    CFLAGS_session.o=-Wno-error=unused-but-set-variable \
+    CFLAGS_lsm.o=-fno-builtin-stpcpy CFLAGS_tty_io.o=-fno-builtin-stpcpy olddefconfig Image
+python3 "$root/tools/check.py" "$out" "$mode"
+echo "Image: $out/arch/arm64/boot/Image"
