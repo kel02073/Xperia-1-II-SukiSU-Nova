@@ -1,4 +1,4 @@
-# 给 Xperia 1 II 的其他 58.1.A.5.xxx 固件移植 SukiSU Nova
+# 给 Xperia 1 II 的其他 Android 11 固件编译 SukiSU Nova
 
 本教程适合有 **Xperia 1 II（pdx203）、Android 11、58.1.A.5.xxx** 原厂固件的开发者。目标是先用该固件自己的配置、ramdisk 和设备树做出能启动的基线版，再加入 SukiSU Nova。**不同尾号不能据此认定可以通刷。**
 
@@ -10,7 +10,7 @@
 | 提取内核 | ARM64，`4.19.125-perf+`，PDX203 | 内核版本、板型、模块版本选项 |
 | 原厂内核重打包 | 启动载荷逐字节相同，实机能启动 | 确认目标固件的打包布局 |
 | 无 SukiSU Nova 基线版 | 能启动，47 个模块、3,107 处符号引用通过检查 | 先排除内核、驱动及设备树问题 |
-| SukiSU Nova V2 | 能启动，管理器可打开，SELinux 为 Enforcing | 单独验证授权、硬件功能与重启稳定性 |
+| SukiSU Nova | 能启动，管理器可打开，SELinux 为 Enforcing | 单独验证授权、硬件功能与重启稳定性 |
 
 ### 为什么从这套补丁开始
 
@@ -20,7 +20,7 @@ Sony 的 [`fe1c3e7` 提交](https://github.com/sonyxperiadev/kernel-copyleft/com
 
 ## 1. 准备目标设备和材料
 
-按 [README 的构建环境说明](../README.md#构建)安装依赖并克隆仓库。先跳过 README 中最后的默认编译命令。以下示例在 Ubuntu 22.04 或 WSL 2 的 **Bash** 中，从仓库根目录执行。建议在同一终端操作。WSL 下请将工作目录放在 Linux 文件系统中。
+按 [README 的构建环境说明](../android11/README.md#构建环境)安装依赖并克隆仓库。执行到设置 `PATH` 即可。以下示例在 Ubuntu 22.04 或 WSL 2 的 **Bash** 中，从仓库根目录执行。建议在同一终端操作。WSL 下请将工作目录放在 Linux 文件系统中。
 
 ```bash
 sudo apt install -y kmod
