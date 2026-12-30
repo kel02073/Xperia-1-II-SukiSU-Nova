@@ -10,8 +10,8 @@ Open **Settings → About phone** and check the **Android version** and **Build 
 
 | System | Full firmware version (CN) | Kernel | Download and SHA-256 |
 | --- | --- | --- | --- |
-| Android 12 | `58.2.A.10.44A-R12C` | `4.19.157-perf+` | [Android 12 boot image](https://github.com/kel02073/Xperia-1-II-SukiSU-Nova/releases/tag/android-12-58.2.A.10.44A-R12C-sukisu-nova#english-android-12) |
-| Android 11 | `58.1.A.5.530-R29B` | `4.19.125-perf+` | [Android 11 boot image](https://github.com/kel02073/Xperia-1-II-SukiSU-Nova/releases/tag/android-11-58.1.A.5.530-R29B-sukisu-nova#english-android-11) |
+| Android 12 | `58.2.A.10.44A-R12C` | `4.19.157-perf+` | [Android 12 boot image](https://github.com/kel02073/Xperia-1-II-SukiSU-Nova/releases/tag/android-12-58.2.A.10.44A-R12C-sukisu-nova#user-content-english-android-12) |
+| Android 11 | `58.1.A.5.530-R29B` | `4.19.125-perf+` | [Android 11 boot image](https://github.com/kel02073/Xperia-1-II-SukiSU-Nova/releases/tag/android-11-58.1.A.5.530-R29B-sukisu-nova#user-content-english-android-11) |
 
 **Both images booted on slot A of a mainland China XQ-AT72 with an unlocked bootloader. Use an image only if the model, region, firmware and Android version all match.** Each image retains the stock ramdisk and device tree blob (DTB) from its firmware. Both omit the original signature and Android Verified Boot (AVB) footer. A modified boot image can prevent the phone from starting. Before testing, back up your data, keep a separate copy of the complete stock boot image and confirm you can restore it.
 

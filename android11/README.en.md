@@ -4,7 +4,7 @@
 
 We tested this build only on the **XQ-AT72 (pdx203) running mainland China firmware 58.1.A.5.530-R29B**. Check the full firmware version first. For a different build, follow the [Android 11 porting guide](../docs/porting-58.1.A.5.xxx.en.md) with the stock boot image and drivers from your target firmware.
 
-[Download the tested Android 11 boot image](https://github.com/kel02073/Xperia-1-II-SukiSU-Nova/releases/tag/android-11-58.1.A.5.530-R29B-sukisu-nova#english-android-11) · [Choose a firmware version](../README.en.md) · [SukiSU Nova Manager v3.0.0](https://github.com/SukiSU-Nova/SukiSU-Nova/releases/tag/v3.0.0)
+[Download the tested Android 11 boot image](https://github.com/kel02073/Xperia-1-II-SukiSU-Nova/releases/tag/android-11-58.1.A.5.530-R29B-sukisu-nova#user-content-english-android-11) · [Choose a firmware version](../README.en.md) · [SukiSU Nova Manager v3.0.0](https://github.com/SukiSU-Nova/SukiSU-Nova/releases/tag/v3.0.0)
 
 ## Device tests
 
