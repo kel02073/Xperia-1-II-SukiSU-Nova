@@ -1,5 +1,7 @@
 # Sony Xperia 1 II 国行 XQ-AT72 · SukiSU Nova
 
+**简体中文** | [English](README.en.md)
+
 适用于 **Sony Xperia 1 II（pdx203）国行 XQ-AT72** 的实验性内核适配，提供源码补丁、配置、构建脚本和实测 boot。
 
 ## 选哪个 boot
@@ -30,4 +32,10 @@
 
 ## 许可
 
-本项目的适配补丁、配置和脚本按 [GPL-2.0-only](LICENSE) 提供。上游源码的版权声明、许可证和例外条款以各自仓库中的文件为准。项目与 Sony、SukiSU Nova 官方无隶属关系。感谢 Sony、LineageOS 和 SukiSU Nova 项目。
+本项目的适配补丁、配置和脚本按 [GPL-2.0-only](LICENSE) 提供。上游源码的版权声明、许可证和例外条款以各自仓库中的文件为准。本项目由社区独立维护，与 Sony、LineageOS 和 SukiSU Nova 均无隶属关系。
+
+## 致谢
+
+- **Sony（索尼）** 公开了 Xperia 的 Linux 内核源码。Android 11 版直接以 [Sony 官方内核仓库的 `fe1c3e7` 提交](https://github.com/sonyxperiadev/kernel-copyleft/tree/fe1c3e7a4fa9c6f7c3dea872d1f9b16a74a4fa35) 为基础。两个版本都沿用了各自 Sony 原厂固件中的 ramdisk 和设备树（DTB）。
+- **LineageOS** 在其 Sony SM8250 内核仓库中保存了 [Sony `58.2.A.7.93` 的导入源码](https://github.com/LineageOS/android_kernel_sony_sm8250/tree/9c94df1459a777c7b6887daa87ee82fe5ea678eb)。Android 12 版以这份源码为基础，并从[同仓库的另一提交](https://github.com/LineageOS/android_kernel_sony_sm8250/tree/690c0e7e004276985b1659b3f02d175057685c22) 补齐 `techpack/camera`、`techpack/display` 和 `techpack/video` 三个目录。手机仍运行 Sony 原厂系统。
+- **SukiSU Nova** 提供了两个版本共同内建的[内核组件](https://github.com/SukiSU-Nova/SukiSU-Nova/tree/4bec532dd447e2852aa8932afa768255350c103a)，以及用于管理应用 Root 授权的[官方管理器 v3.0.0](https://github.com/SukiSU-Nova/SukiSU-Nova/releases/tag/v3.0.0)。
