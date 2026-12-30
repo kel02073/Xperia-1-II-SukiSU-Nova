@@ -1,5 +1,7 @@
 # Sony Xperia 1 II 国行 XQ-AT72 · Android 11 · 58.1.A.5.530-R29B · SukiSU Nova
 
+**简体中文** | [English](README.en.md)
+
 仅验证了 **XQ-AT72（pdx203）国行 58.1.A.5.530-R29B**。请先核对完整版本号。其他固件请从[其他 Android 11 版本移植教程](../docs/porting-58.1.A.5.xxx.md)开始，使用目标固件自己的原厂 boot 和驱动。
 
 [下载 Android 11 实测 boot](https://github.com/kel02073/Xperia-1-II-SukiSU-Nova/releases/tag/android-11-58.1.A.5.530-R29B-sukisu-nova) · [返回版本选择](../README.md) · [SukiSU Nova 管理器 v3.0.0](https://github.com/SukiSU-Nova/SukiSU-Nova/releases/tag/v3.0.0)

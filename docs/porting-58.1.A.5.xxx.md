@@ -1,5 +1,7 @@
 # 给 Xperia 1 II 的其他 Android 11 固件编译 SukiSU Nova
 
+**简体中文** | [English](porting-58.1.A.5.xxx.en.md)
+
 本教程适合有 **Xperia 1 II（pdx203）、Android 11、58.1.A.5.xxx** 原厂固件的开发者。目标是先用该固件自己的配置、ramdisk 和设备树做出能启动的基线版，再加入 SukiSU Nova。**不同尾号不能据此认定可以通刷。**
 
 在 Android 11 的 `58.1.A.5.xxx` 系列中，目前仅实机验证了国行 XQ-AT72 的 `58.1.A.5.530-R29B`。第一次练习建议用这版复现下表，再换成你自己的固件。表中数值仅作对照。Android 12 请参阅[国行 .44A 说明](../android12/README.md)。

@@ -1,5 +1,7 @@
 # Sony Xperia 1 II 国行 XQ-AT72 · Android 12 · 58.2.A.10.44A-R12C · SukiSU Nova
 
+**简体中文** | [English](README.en.md)
+
 仅验证了 **XQ-AT72（pdx203）国行 58.2.A.10.44A-R12C**。请先核对完整版本号。其他固件请从[其他 Android 12 版本移植教程](../docs/porting-58.2.A.xxx.md)开始，使用目标固件自己的原厂 boot 和驱动。
 
 [下载 Android 12 实测 boot](https://github.com/kel02073/Xperia-1-II-SukiSU-Nova/releases/tag/android-12-58.2.A.10.44A-R12C-sukisu-nova) · [返回版本选择](../README.md) · [SukiSU Nova 管理器 v3.0.0](https://github.com/SukiSU-Nova/SukiSU-Nova/releases/tag/v3.0.0)

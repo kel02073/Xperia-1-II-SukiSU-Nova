@@ -1,5 +1,7 @@
 # 给 Xperia 1 II 的其他 Android 12 固件编译 SukiSU Nova
 
+**简体中文** | [English](porting-58.2.A.xxx.en.md)
+
 本教程以 **Sony Xperia 1 II（pdx203）、Android 12、58.2.A.10.xxx** 为例。其他 `58.2.A` 固件也可从第 1 步开始核对适用条件。如果只想复现国行 XQ-AT72 的 `58.2.A.10.44A-R12C` 成品，请直接使用[国行 .44A 构建说明](../android12/README.md)。Android 11 请看[另一份教程](porting-58.1.A.5.xxx.md)。
 
 **目前仅在国行 .44A 上实机验证了 SukiSU Nova。** 下面的原厂内核对照和无 SukiSU Nova 基线版用于定位问题，未在 Android 12 上实机测试。相近的版本号、同一平台或同一内核版本都不足以证明兼容。请勿把 Xperia 5 II 的固件、驱动或镜像用于 Xperia 1 II。
