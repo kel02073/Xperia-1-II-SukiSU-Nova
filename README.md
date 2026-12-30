@@ -19,10 +19,12 @@
 
 | 系统 | 复现实测版本 | 为其他版本编译 |
 | --- | --- | --- |
-| Android 12 | [58.2.A.10.44A-R12C 构建与打包](android12/README.md) | [58.2.A 系列移植教程](docs/porting-58.2.A.xxx.md) |
+| Android 12 | [58.2.A.10.44A-R12C 构建与打包](android12/README.md) | [58.2.A.10.xxx 等版本移植教程](docs/porting-58.2.A.xxx.md) |
 | Android 11 | [58.1.A.5.530-R29B 构建与打包](android11/README.md) | [58.1.A.5.xxx 移植教程](docs/porting-58.1.A.5.xxx.md) |
 
-脚本从上游固定提交获取源码。两款固件都尚未确认与其完全匹配的 Sony 源码提交，具体选用的源码和改动见各自构建说明。移植教程从目标固件提取原厂配置，分别编译基线版和 SukiSU Nova 版。其他固件尚未实机验证。
+表中版本号指手机固件。以 Android 12 为例，实测固件是 `58.2.A.10.44A-R12C`，构建内核用的是 `58.2.A.7.93` 导入源码，并从另一提交补齐相机、显示和视频目录。两款固件都尚未确认与其完全匹配的 Sony 源码提交。
+
+移植教程从目标固件提取原厂配置，分别编译基线版和 SukiSU Nova 版。其他固件尚未实机验证。
 
 [官方 SukiSU Nova 管理器 v3.0.0](https://github.com/SukiSU-Nova/SukiSU-Nova/releases/tag/v3.0.0) · [反馈问题](https://github.com/kel02073/Xperia-1-II-SukiSU-Nova/issues)
 
