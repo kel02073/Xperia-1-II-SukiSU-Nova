@@ -18,6 +18,8 @@ from repack import STOCK_SHA256, repack, save
 TOOLS = Path(__file__).resolve().parent
 MODES = ("baseline", "sukisu-nova")
 LIMIT = 128 * 1024 * 1024
+STOCK_44A = "828ce32b3e2fe44c046d075e10e5fba4831fc6cdbf6e81431c988d2e119d1f59"
+RELEASE_12 = b"4.19.157-perf+"
 FEATURES = """CONFIG_KSU=y
 # CONFIG_KSU_FEATURE_ADBROOT is not set
 # CONFIG_KSU_DEBUG is not set
@@ -44,7 +46,7 @@ def read_boot(path):
         return archive.extractfile(parts[0]).read()
 
 
-def inspect(stock):
+def inspect(stock, release=b"4.19.125-perf+"):
     if len(stock) < 4096 or stock[:8] != b"ANDROID!" or stock[-64:-60] != b"AVBf":
         raise SystemExit("Expected a complete stock Android boot partition with AVB footer")
     size = struct.unpack_from("<I", stock, 8)[0]
@@ -54,17 +56,9 @@ def inspect(stock):
     if not (len(control) == orig <= vbmeta and 256 <= length <= len(stock) - 64 - vbmeta
             and stock[vbmeta:vbmeta + 4] == b"AVB0" and control == stock[:orig]):
         raise SystemExit("Original kernel repack does not match the stock payload or AVB layout")
-    if b"Linux version 4.19.125-perf+ " not in kernel:
+    if b"Linux version " + release + b" " not in kernel:
         raise SystemExit("Different kernel release. Review the source and ABI first.")
-    start = kernel.find(b"IKCFG_ST")
-    end = kernel.find(b"IKCFG_ED", start + 8)
-    if start < 0 or end < 0:
-        raise SystemExit("No embedded IKCONFIG found")
-    with gzip.GzipFile(fileobj=io.BytesIO(kernel[start + 8:end])) as gz:
-        config = gz.read(1024 * 1024)
-    if len(config) >= 1024 * 1024 or not config.endswith(b"\n"):
-        raise SystemExit("Invalid or oversized IKCONFIG")
-    text = config.decode()
+    text = embedded_config(kernel)
     required = {"CONFIG_ARM64=y", "CONFIG_MACH_SONY_PDX203=y",
                 "CONFIG_MODVERSIONS=y", "CONFIG_MODULES=y", "CONFIG_SMP=y",
                 "CONFIG_PREEMPT=y", "CONFIG_MODULE_UNLOAD=y"}
@@ -73,9 +67,38 @@ def inspect(stock):
     return text, control
 
 
+def embedded_config(kernel):
+    start = kernel.find(b"IKCFG_ST")
+    end = kernel.find(b"IKCFG_ED", start + 8)
+    if start < 0 or end < 0:
+        raise SystemExit("No embedded IKCONFIG found")
+    with gzip.GzipFile(fileobj=io.BytesIO(kernel[start + 8:end])) as gz:
+        config = gz.read(1024 * 1024)
+    if len(config) >= 1024 * 1024 or not config.endswith(b"\n"):
+        raise SystemExit("Invalid or oversized IKCONFIG")
+    return config.decode()
+
+
+def settings(text):
+    return {line for line in text.splitlines() if line.startswith("CONFIG_")
+            and not line.startswith("CONFIG_CLANG_VERSION=")}
+
+
+def check_android12_kernel(kernel, original, built, mode):
+    if b"Linux version " + RELEASE_12 + b" " not in kernel:
+        raise SystemExit("Expected a 4.19.157-perf+ kernel")
+    expected = settings(original)
+    if mode == "sukisu-nova":
+        expected.add("CONFIG_KSU=y")
+    actual = settings(embedded_config(kernel))
+    if actual != settings(built) or actual != expected:
+        raise SystemExit("Kernel settings differ from the target stock configuration and build mode")
+
+
 def prepare(args):
     stock = read_boot(args.boot)
-    text, control = inspect(stock)
+    android12 = getattr(args, "android12", False)
+    text, control = inspect(stock, RELEASE_12 if android12 else b"4.19.125-perf+")
     p = args.port
     p.mkdir(mode=0o700, parents=True, exist_ok=False)
     (p / "stock.img").write_bytes(stock)
@@ -84,13 +107,20 @@ def prepare(args):
     (p / "stock.config").write_text(text)
     (p / "baseline.config").write_text(text)
     (p / "sukisu-nova.config").write_text(text + FEATURES)
-    reference = (TOOLS.parent / "configs/baseline.config").read_text()
+    if android12:
+        (p / "android12").write_text("4.19.157-perf+\n")
+        reference = (TOOLS.parent / "android12/sukisu-nova.config").read_text().removesuffix(FEATURES)
+    else:
+        reference = (TOOLS.parent / "configs/baseline.config").read_text()
     diff = difflib.unified_diff(reference.splitlines(True), text.splitlines(True),
-                                "tested .530 baseline", "target stock")
+                                ".44A stock" if android12 else "tested .530 baseline", "target stock")
     (p / "config.diff").write_text("".join(diff))
     print(f"Stock SHA-256: {sha(stock)}")
     print("Control payload matches. Review config.diff and confirm the firmware manually.")
-    if sha(stock) != STOCK_SHA256:
+    if android12:
+        if sha(stock) != STOCK_44A:
+            print("Untested target. The stock image differs from the tested .44A build.")
+    elif sha(stock) != STOCK_SHA256:
         print("Untested target. The stock image does not match the tested .530 build.")
 
 
@@ -100,18 +130,26 @@ def pack(args):
     expected = f"{sha(stock)}  stock.img\n"
     if any((d / "stock.sha256").read_text() != expected for d in (p, out)):
         raise SystemExit("Stock image or target directory differs from build input")
-    inspect(stock)
+    android12 = (p / "android12").is_file()
+    original, _ = inspect(stock, RELEASE_12 if android12 else b"4.19.125-perf+")
     if (p / f"{args.mode}.config").read_bytes() != (out / "input.config").read_bytes():
         raise SystemExit("Selected build mode or config differs from build input")
     subprocess.run(["sha256sum", "-c", "build.sha256"], cwd=out, check=True)
-    subprocess.run([sys.executable, TOOLS / "check.py", out, args.mode], check=True)
+    target = args.mode
+    if android12:
+        target = "android12-baseline" if args.mode == "baseline" else "android12-port"
+    subprocess.run([sys.executable, TOOLS / "check.py", out, target], check=True)
     cmd = [sys.executable, TOOLS / "check_modules.py", out / "Module.symvers", args.modules]
-    if sha(stock) != STOCK_SHA256:
+    if android12:
+        cmd.append("--android12")
+    if sha(stock) not in (STOCK_SHA256, STOCK_44A):
         cmd.extend(["--target-count", str(args.count)])
     elif args.count != 47:
-        raise SystemExit("The tested .530 firmware requires all 47 modules")
+        raise SystemExit("The tested firmware requires all 47 modules")
     subprocess.run(cmd, check=True)
     kernel = (out / "arch/arm64/boot/Image").read_bytes()
+    if android12:
+        check_android12_kernel(kernel, original, (out / ".config").read_text(), args.mode)
     image = repack(stock, kernel)
     save(args.output, image)
     print(f"{sha(image)}  {args.output}")
@@ -123,6 +161,7 @@ def main():
     prep = sub.add_parser("prepare", help="Extract a stock boot and target configs")
     prep.add_argument("boot", type=Path)
     prep.add_argument("port", type=Path, help="New local directory")
+    prep.add_argument("--android12", action="store_true", help="Require a 4.19.157-perf+ PDX203 boot")
     prep.set_defaults(run=prepare)
     build = sub.add_parser("pack", help="Audit and pack one PORT_DIR build")
     build.add_argument("port", type=Path)

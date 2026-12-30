@@ -8,9 +8,12 @@ from pathlib import Path
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("symvers", type=Path)
 parser.add_argument("modules", type=Path)
+parser.add_argument("--android12", action="store_true", help="Use 4.19.157-perf+ and .44A defaults")
 parser.add_argument("--target-count", type=int,
                     help="For a new port, use the number recorded on the original vendor partition")
 args = parser.parse_args()
+release = "4.19.157-perf+" if args.android12 else "4.19.125-perf+"
+expected_refs = (3028, 89) if args.android12 else (3018, 89)
 files = sorted(args.modules.resolve().rglob("*.ko"))
 expected = 47 if args.target_count is None else args.target_count
 if expected <= 0:
@@ -46,7 +49,7 @@ for line in args.symvers.read_text().splitlines():
 vendor = {}
 for path in files:
     vermagic = subprocess.check_output(["modinfo", "-F", "vermagic", path], text=True)
-    if vermagic.split() != "4.19.125-perf+ SMP preempt mod_unload modversions aarch64".split():
+    if vermagic.split() != f"{release} SMP preempt mod_unload modversions aarch64".split():
         raise SystemExit(f"Unexpected vermagic for {path.name}: {vermagic.strip()}")
     for name, crc in symbols("--show-exports", path):
         if vendor.setdefault(name, crc) != crc:
@@ -68,5 +71,5 @@ for path in files:
 print(f"modules={len(files)} core={core_refs} vendor={vendor_refs} errors={errors}")
 if errors or not core_refs:
     raise SystemExit("Missing or incompatible kernel symbol versions")
-if args.target_count is None and (core_refs, vendor_refs) != (3018, 89):
+if args.target_count is None and (core_refs, vendor_refs) != expected_refs:
     raise SystemExit("Symbol versions or reference counts differ from the tested build")

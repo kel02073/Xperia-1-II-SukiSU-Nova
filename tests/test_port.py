@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import port
 
 
-def fixture(board="PDX203"):
+def fixture(board="PDX203", release=b"4.19.125-perf+", extra=b""):
     raw = bytearray(5 * 4096)
     raw[:8] = b"ANDROID!"
     struct.pack_into("<III", raw, 36, 4096, 2, 11 << 25)
@@ -21,8 +21,8 @@ def fixture(board="PDX203"):
     features = ["ARM64", "SMP", "PREEMPT", "MODULES", "MODVERSIONS",
                 "MODULE_UNLOAD", "MACH_SONY_" + board]
     config = "".join(f"CONFIG_{feature}=y\n" for feature in features).encode()
-    kernel = (bytes(56) + b"ARMd" + bytes(4) + b"Linux version 4.19.125-perf+ "
-              + b"IKCFG_ST" + gzip.compress(config, mtime=0) + b"IKCFG_ED")
+    kernel = (bytes(56) + b"ARMd" + bytes(4) + b"Linux version " + release + b" "
+              + b"IKCFG_ST" + gzip.compress(config + extra, mtime=0) + b"IKCFG_ED")
     struct.pack_into("<I", raw, 8, len(kernel))
     struct.pack_into("<I", raw, 16, 4)
     raw[8192:8196] = b"disk"
@@ -65,6 +65,38 @@ class PortTests(unittest.TestCase):
             else:
                 with self.assertRaises(SystemExit):
                     port.read_boot(path)
+
+    def test_android12_prepare_and_release_split(self):
+        boot = self.root / "boot.img"
+        target = self.root / "port"
+        args = argparse.Namespace(boot=boot, port=target, android12=True)
+        boot.write_bytes(fixture())
+        with self.assertRaisesRegex(SystemExit, "Different kernel release"):
+            port.prepare(args)
+        image = fixture(release=port.RELEASE_12)
+        boot.write_bytes(image)
+        with self.assertRaisesRegex(SystemExit, "Different kernel release"):
+            port.inspect(image)
+        port.prepare(args)
+        self.assertTrue((target / "android12").is_file())
+        self.assertEqual((target / "control.img").read_bytes(), image[:16384])
+        self.assertIn(".44A stock", (target / "config.diff").read_text())
+        self.assertEqual((target / "sukisu-nova.config").read_text(),
+                         (target / "baseline.config").read_text() + port.FEATURES)
+
+    def test_android12_modes_and_settings(self):
+        stock = fixture(release=port.RELEASE_12)
+        config, _ = port.inspect(stock, port.RELEASE_12)
+        port.check_android12_kernel(stock[4096:8192], config, config, "baseline")
+        built = config + "CONFIG_KSU=y\nCONFIG_CLANG_VERSION=140000\n"
+        kernel = fixture(release=port.RELEASE_12, extra=b"CONFIG_KSU=y\n")[4096:8192]
+        port.check_android12_kernel(kernel, config, built, "sukisu-nova")
+        with self.assertRaises(SystemExit):
+            port.check_android12_kernel(kernel, config, built, "baseline")
+        with self.assertRaises(SystemExit):
+            port.check_android12_kernel(kernel, config, built + "CONFIG_OTHER=y\n", "sukisu-nova")
+        with self.assertRaises(SystemExit):
+            port.check_android12_kernel(stock[4096:8192], config, config, "sukisu-nova")
 
     def test_invalid_input(self):
         good = fixture()

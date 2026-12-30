@@ -15,8 +15,9 @@ def repack(stock, kernel):
     if kernel[56:60] != b"ARMd":
         raise SystemExit("Expected an uncompressed ARM64 Image")
     page = u32(36)
+    # Both .530 and .44A carry 11 in the original boot header's OS major field.
     if page != 4096 or u32(1644) != 1660 or u32(44) >> 25 != 11:
-        raise SystemExit("Expected Android 11 with a 4096-byte page and v2 boot header")
+        raise SystemExit("Expected OS major field 11, 4096-byte page and v2 boot header")
 
     def aligned(size):
         return (size + page - 1) // page * page
